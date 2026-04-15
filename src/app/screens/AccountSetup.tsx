@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 
 export default function AccountSetup() {
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     age: '',
@@ -27,6 +28,26 @@ export default function AccountSetup() {
         return { ...prev, [field]: [...array, value] };
       }
     });
+  };
+
+  const handleContinue = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      const data = await res.json();
+      if (data.user_id) {
+        localStorage.setItem('matchcircle_user_id', data.user_id);
+      }
+    } catch (_) {
+      // Backend unavailable — continue anyway so the UI still works
+    } finally {
+      setLoading(false);
+      navigate('/quiz');
+    }
   };
   
   return (
@@ -139,10 +160,11 @@ export default function AccountSetup() {
           <Button 
             variant="primary" 
             size="lg"
-            onClick={() => navigate('/quiz')}
-            className="mt-8"
+            onClick={handleContinue}
+            disabled={loading}
+            className="mt-8 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Continue
+            {loading ? 'Saving...' : 'Continue'}
           </Button>
         </div>
       </div>

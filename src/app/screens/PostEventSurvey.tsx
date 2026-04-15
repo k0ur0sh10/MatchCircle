@@ -30,13 +30,31 @@ export default function PostEventSurvey() {
   const navigate = useNavigate();
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState('');
-  
+  const [submitting, setSubmitting] = useState(false);
+
   const handleAnswer = (questionId: string, value: number) => {
     setAnswers({ ...answers, [questionId]: value });
   };
   
-  const handleSubmit = () => {
-    navigate('/outcomes');
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    try {
+      const userId = localStorage.getItem('matchcircle_user_id');
+      await fetch('/api/survey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: userId,
+          ...answers,
+          feedback,
+        }),
+      });
+    } catch (_) {
+      // Backend unavailable — navigate anyway
+    } finally {
+      setSubmitting(false);
+      navigate('/outcomes');
+    }
   };
   
   return (
@@ -51,11 +69,10 @@ export default function PostEventSurvey() {
         {/* Content */}
         <div className="p-6 space-y-8">
           {/* Survey Questions */}
-          {surveyQuestions.map((question, qIndex) => (
+          {surveyQuestions.map((question) => (
             <div key={question.id} className="space-y-3">
               <p className="font-medium">{question.question}</p>
               
-              {/* Scale Options */}
               <div className="space-y-2">
                 {question.scale.map((label, index) => {
                   const value = index + 1;
@@ -104,10 +121,10 @@ export default function PostEventSurvey() {
             variant="primary" 
             size="lg"
             onClick={handleSubmit}
-            disabled={Object.keys(answers).length < surveyQuestions.length}
+            disabled={Object.keys(answers).length < surveyQuestions.length || submitting}
             className="disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Submit Feedback
+            {submitting ? 'Submitting...' : 'Submit Feedback'}
           </Button>
           
           <p className="text-xs text-center text-muted-foreground">

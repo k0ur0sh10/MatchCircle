@@ -35,6 +35,7 @@ export default function OnboardingQuiz() {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [submitting, setSubmitting] = useState(false);
   
   const currentQuestion = quizQuestions[currentStep];
   const progress = ((currentStep + 1) / quizQuestions.length) * 100;
@@ -43,11 +44,30 @@ export default function OnboardingQuiz() {
     setAnswers({ ...answers, [currentQuestion.id]: answer });
   };
   
-  const handleNext = () => {
+  const handleNext = async () => {
     if (currentStep < quizQuestions.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      navigate('/matching');
+      // Last question — submit quiz answers to backend
+      setSubmitting(true);
+      try {
+        const userId = localStorage.getItem('matchcircle_user_id');
+        await fetch('/api/quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: userId,
+            answers: Object.fromEntries(
+              Object.entries(answers).map(([k, v]) => [String(k), v])
+            ),
+          }),
+        });
+      } catch (_) {
+        // Backend unavailable — continue anyway
+      } finally {
+        setSubmitting(false);
+        navigate('/matching');
+      }
     }
   };
   
@@ -107,10 +127,14 @@ export default function OnboardingQuiz() {
             variant="primary" 
             size="lg"
             onClick={handleNext}
-            disabled={!answers[currentQuestion.id]}
+            disabled={!answers[currentQuestion.id] || submitting}
             className="mt-8 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {currentStep < quizQuestions.length - 1 ? 'Next' : 'Finish'}
+            {submitting
+              ? 'Finding your circle...'
+              : currentStep < quizQuestions.length - 1
+              ? 'Next'
+              : 'Finish'}
           </Button>
         </div>
       </div>
